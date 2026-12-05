@@ -19,6 +19,8 @@ JOB_CHANGE_COOLDOWN = 24 * 60 * 60
 
 JOBS = {
     "baker": {
+        "xp": 15,
+        "failure_xp": 0,
         "name": "Baker",
         "level": 1,
         "min_pay": 30,
@@ -26,6 +28,8 @@ JOBS = {
         "mission_type": "standard"
     },
     "gravedigger": {
+        "xp": 15,
+        "failure_xp": 0,
         "name": "Gravedigger",
         "level": 1,
         "min_pay": 35,
@@ -33,6 +37,8 @@ JOBS = {
         "mission_type": "standard"
     },
     "merchant": {
+        "xp": 20,
+        "failure_xp": 0,
         "name": "Merchant",
         "level": 3,
         "min_pay": 50,
@@ -40,6 +46,8 @@ JOBS = {
         "mission_type": "standard"
     },
     "speaker": {
+        "xp": 25,
+        "failure_xp": 0,
         "name": "Speaker Apprentice",
         "level": 5,
         "min_pay": 65,
@@ -47,6 +55,8 @@ JOBS = {
         "mission_type": "standard"
     },
     "apothecary": {
+        "xp": 30,
+        "failure_xp": 0,
         "name": "Apothecary",
         "level": 8,
         "min_pay": 85,
@@ -54,6 +64,8 @@ JOBS = {
         "mission_type": "standard"
     },
     "forgemaster": {
+        "xp": 35,
+        "failure_xp": 0,
         "name": "Devil Forgemaster",
         "level": 10,
         "min_pay": 100,
@@ -61,6 +73,8 @@ JOBS = {
         "mission_type": "standard"
     },
     "revolutionary": {
+        "xp": 50,
+        "failure_xp": 15,
         "name": "Revolutionary",
         "level": 12,
         "min_pay": 125,
@@ -68,6 +82,8 @@ JOBS = {
         "mission_type": "interactive"
     },
     "knight": {
+        "xp": 60,
+        "failure_xp": 20,
         "name": "Knight of Saint John",
         "level": 15,
         "min_pay": 150,
@@ -75,6 +91,8 @@ JOBS = {
         "mission_type": "interactive"
     },
     "informant": {
+        "xp": 75,
+        "failure_xp": 25,
         "name": "Vampire Informant",
         "level": 20,
         "min_pay": 175,
@@ -82,6 +100,8 @@ JOBS = {
         "mission_type": "interactive"
     },
     "hunter": {
+        "xp": 90,
+        "failure_xp": 30,
         "name": "Vampire Hunter",
         "level": 25,
         "min_pay": 200,
@@ -89,6 +109,8 @@ JOBS = {
         "mission_type": "interactive"
     },
     "summoner": {
+        "xp": 120,
+        "failure_xp": 40,
         "name": "Summoner",
         "level": 35,
         "min_pay": 275,
@@ -96,6 +118,8 @@ JOBS = {
         "mission_type": "elite"
     },
     "lieutenant": {
+        "xp": 150,
+        "failure_xp": 50,
         "name": "Vampire Lieutenant",
         "level": 50,
         "min_pay": 400,
@@ -128,7 +152,7 @@ def job_pay(job):
     if job["mission_type"] == "standard":
         return f"{job['min_pay']}–{job['max_pay']} Livres"
     if job["mission_type"] == "elite":
-        return "Louis d'or (coming soon)"
+        return "Mission-based · Louis d'or"
     return "Mission-based · Livres"
 
 
