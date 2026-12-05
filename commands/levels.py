@@ -36,18 +36,93 @@ def create_database():
         )
 
 
+def credit_xp(connection, guild_id, user_id, amount):
+    """Credit XP inside an existing transaction."""
+    connection.execute(
+        "INSERT INTO experience (guild_id, user_id, xp) VALUES (?, ?, ?) "
+        "ON CONFLICT(guild_id, user_id) DO UPDATE SET xp = xp + excluded.xp",
+        (guild_id, user_id, amount),
+    )
+
+
 def add_experience(guild_id, user_id, amount):
-    """Add experience points to a server member."""
-    with sqlite3.connect(DB_PATH) as connection:
+    with sqlite3.connect(DB_PATH, timeout=10) as connection:
+        credit_xp(connection, guild_id, user_id, amount)
+
+
+def grant_admin_xp(guild_id, user_id, amount):
+    if not 1 <= amount <= 100:
+        return False
+    now = int(time.time())
+    with sqlite3.connect(DB_PATH, timeout=10) as connection:
+        connection.execute("BEGIN IMMEDIATE")
         connection.execute(
-            """
-            INSERT INTO experience (guild_id, user_id, xp)
-            VALUES (?, ?, ?)
-            ON CONFLICT(guild_id, user_id)
-            DO UPDATE SET xp = xp + excluded.xp
-            """,
-            (guild_id, user_id, amount)
+            "CREATE TABLE IF NOT EXISTS admin_xp_log (guild_id INTEGER, "
+            "user_id INTEGER, amount INTEGER, granted_at INTEGER)"
         )
+        connection.execute(
+            "DELETE FROM admin_xp_log WHERE granted_at <= ?", (now - 86400,)
+        )
+        total = connection.execute(
+            "SELECT COALESCE(SUM(amount), 0) FROM admin_xp_log "
+            "WHERE guild_id = ? AND user_id = ?", (guild_id, user_id)
+        ).fetchone()[0]
+        if total + amount > 300:
+            return False
+        credit_xp(connection, guild_id, user_id, amount)
+        connection.execute(
+            "INSERT INTO admin_xp_log VALUES (?, ?, ?, ?)",
+            (guild_id, user_id, amount, now),
+        )
+        return True
+
+
+async def notify_earned_xp(bot, member, channel, amount):
+    cog = bot.get_cog("Levels")
+    if cog is None:
+        return
+    total = get_experience(member.guild.id, member.id)
+    level = calculate_level(total)[0]
+    previous = calculate_level(max(0, total - amount))[0]
+    try:
+        await cog.update_level_role(member, level)
+    except discord.HTTPException as error:
+        print(f"Role update failed: {error}")
+    try:
+        if level > previous:
+            await send_level_up(bot, member, channel, previous, level, total)
+    except discord.HTTPException as error:
+        print(f"Level notification failed: {error}")
+
+
+async def send_level_up(bot, member, channel, previous, level, total):
+    """Display the shared level-up announcement."""
+    embed = discord.Embed(
+        title="✦ ───── LEVEL UP ───── ✦",
+        description=(
+            f"꒰ Congratulations, {member.mention}! ꒱\n\n"
+            f"☾ **Previous Level:** {previous}\n"
+            f"☾ **New Level:** {level}\n"
+            f"☾ **Total Experience:** {total} XP\n\n"
+            "*Keep working and chatting!*"
+        ),
+        color=0x74459A,
+    )
+    gif_dir = Path(__file__).resolve().parent.parent / "assets" / "gifs"
+    files = []
+    for name, setter in (
+        ("olrox5.gif", embed.set_thumbnail),
+        ("divider1.gif", embed.set_image),
+    ):
+        path = gif_dir / name
+        if path.is_file():
+            files.append(discord.File(path, filename=name))
+            setter(url=f"attachment://{name}")
+    embed.set_footer(
+        text="THE REAL OLROX • I hate Julia Belmont.",
+        icon_url=bot.user.display_avatar.url,
+    )
+    await channel.send(embed=embed, files=files)
 
 
 def get_experience(guild_id, user_id):
@@ -226,18 +301,26 @@ class Levels(commands.Cog):
         member: discord.Member,
         amount: int
     ):
-        """Give experience points to a server member."""
-        if amount <= 0:
-            await ctx.send(
-                "Experience must be greater than zero."
-            )
+        """Grant experience points to another member."""
+
+        if member.id == ctx.author.id:
+            await ctx.send("You cannot grant XP to yourself.")
             return
 
-        add_experience(
-            ctx.guild.id,
-            member.id,
-            amount
-        )
+        if member.bot:
+            await ctx.send("You cannot grant XP to bots.")
+            return
+
+        if not 1 <= amount <= 100:
+            await ctx.send("Enter an amount between 1 and 100 XP.")
+            return
+
+        if not grant_admin_xp(ctx.guild.id, member.id, amount):
+            await ctx.send(
+                "Limit: 100 XP per grant and "
+                "300 XP per member every 24 hours."
+            )
+            return
 
         total_xp = get_experience(
             ctx.guild.id,
@@ -259,7 +342,7 @@ class Levels(commands.Cog):
                 f"☾ **Member:** {member.mention}\n"
                 f"☾ **XP added:** +{amount}\n"
                 f"☾ **Total experience:** {total_xp} XP\n\n"
-                "*A little progress. How fascinating.*"
+                "*Experience successfully granted.*"
             ),
             color=0x74459A
         )
@@ -283,7 +366,7 @@ class Levels(commands.Cog):
         )
 
         embed.set_footer(
-            text="THE REAL OLROX • Richter's childhood nightmare.",
+            text="THE REAL OLROX • Experience System",
             icon_url=self.bot.user.display_avatar.url
         )
 
@@ -405,40 +488,9 @@ class Levels(commands.Cog):
             print(f"Role update failed: {error}")
 
         if new_level > old_level:
-            embed = discord.Embed(
-                title="✦ ───── LEVEL UP ───── ✦",
-                description=(
-                    f"꒰ Congratulations, {message.author.mention}! ꒱\n\n"
-                    f"☾ **New Level:** {new_level}\n"
-                    f"☾ **Total Experience:** {new_xp} XP\n\n"
-                    "*Try not to let it go to your head.*"
-                ),
-                color=0x74459A
-            )
-
-            image = discord.File(
-                "assets/gifs/olrox5.gif",
-                filename="olrox5.gif"
-            )
-            divider = discord.File(
-                "assets/gifs/divider1.gif",
-                filename="divider1.gif"
-            )
-
-            embed.set_thumbnail(
-                url="attachment://olrox5.gif"
-            )
-            embed.set_image(
-                url="attachment://divider1.gif"
-            )
-            embed.set_footer(
-                text="THE REAL OLROX • I hate Julia Belmont.",
-                icon_url=self.bot.user.display_avatar.url
-            )
-
-            await message.channel.send(
-                embed=embed,
-                files=[image, divider]
+            await send_level_up(
+                self.bot, message.author, message.channel,
+                old_level, new_level, new_xp,
             )
 
 
