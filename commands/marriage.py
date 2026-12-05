@@ -47,7 +47,7 @@ def get_marriage(guild_id, user_id, db=None):
             return get_marriage(guild_id, user_id, connection)
     return db.execute('''SELECT user_one, user_two, married_at FROM marriages
         WHERE guild_id = ? AND (user_one = ? OR user_two = ?)''',
-        (guild_id, user_id, user_id)).fetchone()
+                      (guild_id, user_id, user_id)).fetchone()
 
 
 def has_ring(guild_id, user_id):
@@ -55,7 +55,7 @@ def has_ring(guild_id, user_id):
         return db.execute('''SELECT 1 FROM inventory WHERE guild_id = ?
             AND user_id = ? AND item_id = 'engagement_ring'
             AND quantity > 0''',
-            (guild_id, user_id)).fetchone() is not None
+                          (guild_id, user_id)).fetchone() is not None
 
 
 def create_marriage(guild_id, first, second, consume_ring=True):
@@ -72,7 +72,7 @@ def create_marriage(guild_id, first, second, consume_ring=True):
             result = db.execute('''UPDATE inventory SET quantity = quantity - 1
                 WHERE guild_id = ? AND user_id = ?
                 AND item_id = 'engagement_ring' AND quantity > 0''',
-                (guild_id, first))
+                                (guild_id, first))
             if result.rowcount != 1:
                 return 'ring'
         a, b = sorted((first, second))
@@ -85,7 +85,7 @@ def delete_marriage(guild_id, record):
     with sqlite3.connect(DB_PATH, timeout=10) as db:
         result = db.execute('''DELETE FROM marriages WHERE guild_id = ?
             AND user_one = ? AND user_two = ? AND married_at = ?''',
-            (guild_id, *record))
+                            (guild_id, *record))
         return result.rowcount == 1
 
 
@@ -135,14 +135,24 @@ class DecisionView(discord.ui.View):
         self.close()
         embed = self.cog.embed(title, description)
 
-        if interaction.message and interaction.message.embeds:
-            thumbnail = interaction.message.embeds[0].thumbnail.url
+        files = [
+            discord.File(GIF_PATH, filename="divider1.gif")
+        ]
 
-            if thumbnail:
-                embed.set_thumbnail(url=thumbnail)
+        if LOVE_GIFS:
+            love_gif = random.choice(LOVE_GIFS)
+
+            embed.set_thumbnail(
+                url=f"attachment://{love_gif.name}"
+            )
+
+            files.append(
+                discord.File(love_gif, filename=love_gif.name)
+            )
 
         await interaction.response.edit_message(
             embed=embed,
+            attachments=files,
             view=self,
         )
 
