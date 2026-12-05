@@ -6,8 +6,8 @@ import time
 
 from commands.elite_missions import MISSIONS, reward_details
 from commands.item_effects import ITEM_EFFECTS
-from commands.jobs import DB_PATH
-from commands.levels import calculate_level
+from commands.jobs import DB_PATH, JOBS
+from commands.levels import calculate_level, credit_xp
 from commands.shop import get_user_inventory
 from commands.work import WORK_COOLDOWN
 
@@ -125,7 +125,8 @@ def reserve_mission(guild_id, user_id, job_id, mission_id):
 
 
 def complete_mission(
-    guild_id, user_id, job_id, mission_id, choice, reservation_token
+    guild_id, user_id, job_id, mission_id, choice, reservation_token,
+    selected_item="none",
 ):
     """Complete a mission and award its reward exactly once."""
     now = int(time.time())
@@ -193,15 +194,41 @@ def complete_mission(
             return "cooldown", remaining, False
 
         settings = mission["choices"][choice]
-        success = random.random() < settings["success_chance"]
-
-        pay_range = (
-            settings["success_pay"]
-            if success
-            else settings["failure_pay"]
-        )
-
+        effect = {}
+        if selected_item != "none":
+            effect = ITEM_EFFECTS.get(selected_item)
+            if not effect or (
+                effect["jobs"] != "all" and job_id not in effect["jobs"]
+            ):
+                return "invalid_item", 0, False
+            owned = connection.execute(
+                "SELECT quantity FROM inventory WHERE guild_id = ? "
+                "AND user_id = ? AND item_id = ?",
+                (guild_id, user_id, selected_item),
+            ).fetchone()
+            if not owned or owned[0] < 1:
+                return "missing_item", 0, False
+            if effect["consumable"]:
+                connection.execute(
+                    "UPDATE inventory SET quantity = quantity - 1 "
+                    "WHERE guild_id = ? AND user_id = ? AND item_id = ?",
+                    (guild_id, user_id, selected_item),
+                )
+        kind = effect.get("type")
+        chance = min(0.95, settings["success_chance"] + effect.get(
+            "bonus", 0
+        ))
+        success = kind == "guaranteed" or random.random() < chance
+        if not success and kind == "reroll":
+            success = random.random() < chance
+        pay_range = settings["success_pay" if success else "failure_pay"]
         reward = random.randint(*pay_range)
+        if kind == "guaranteed":
+            reward = pay_range[1]
+        elif not success and kind == "failure_protection":
+            reward = max(reward, settings["success_pay"][0])
+        xp = JOBS[job_id]["xp" if success else "failure_xp"]
+        credit_xp(connection, guild_id, user_id, xp)
 
         connection.execute(
             """
@@ -239,6 +266,3 @@ def complete_mission(
         )
 
         return "success", reward, success
-
-
-REVOLUTIONARY_REWARDS = MISSIONS["supply_convoy"]["choices"]
