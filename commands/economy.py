@@ -292,6 +292,33 @@ class Economy(commands.Cog):
             files=[image, divider]
         )
 
+    @commands.command(name="money")
+    @commands.is_owner()
+    async def add_money(self, ctx, quantity: int):
+        """Grant virtual Livres for testing purposes."""
+        if quantity <= 0:
+            await ctx.send("Enter a positive amount.")
+            return
+
+        with sqlite3.connect(DB_PATH, timeout=10) as connection:
+            connection.execute(
+                """
+                INSERT OR IGNORE INTO economy (guild_id, user_id)
+                VALUES (?, ?)
+                """,
+                (ctx.guild.id, ctx.author.id)
+            )
+            connection.execute(
+                """
+                UPDATE economy
+                SET balance = balance + ?
+                WHERE guild_id = ? AND user_id = ?
+                """,
+                (quantity, ctx.guild.id, ctx.author.id)
+            )
+
+        await ctx.send(f"Done, you added **{quantity:,}** Livres.")
+
 
 async def setup(bot):
     """Register the economy Cog."""
