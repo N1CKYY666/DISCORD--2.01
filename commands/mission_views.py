@@ -7,13 +7,15 @@ import time
 import discord
 
 from commands.elite_missions import MISSIONS, reward_details
-from commands.jobs import DB_PATH
+from commands.jobs import DB_PATH, JOBS
+from commands.levels import notify_earned_xp
 from commands.mission_engine import complete_mission
 from commands.mission_styles import (
     decorate_mission_embed,
     get_mission_files,
     mission_color,
 )
+from commands.shop import SHOP_ITEMS
 
 
 class MissionView(discord.ui.View):
@@ -25,7 +27,8 @@ class MissionView(discord.ui.View):
         guild_id=None,
         mission_id="supply_convoy",
         aura_gif=None,
-        reservation_token=None
+        reservation_token=None,
+        selected_item="none",
     ):
         super().__init__(timeout=60)
         self.author_id = author_id
@@ -33,6 +36,7 @@ class MissionView(discord.ui.View):
         self.mission_id = mission_id
         self.aura_gif = aura_gif
         self.reservation_token = reservation_token
+        self.selected_item = selected_item
         self.choice = None
         self.message = None
         mission = MISSIONS[self.mission_id]
@@ -86,11 +90,14 @@ class MissionView(discord.ui.View):
                 MISSIONS[self.mission_id]["job"],
                 self.mission_id,
                 choice,
-                self.reservation_token
+                self.reservation_token,
+                self.selected_item,
             )
 
             if status != "success":
                 messages = {
+                    "missing_item": "You no longer own that item.",
+                    "invalid_item": "Incompatible equipment.",
                     "expired": "This mission has expired.",
                     "no_mission": "No active mission was found.",
                     "wrong_mission": "This mission is no longer active.",
@@ -125,6 +132,8 @@ class MissionView(discord.ui.View):
             "Potential reward" if is_test else "Earned"
         )
 
+        xp = JOBS[mission["job"]]["xp" if success else "failure_xp"]
+        xp_line = "" if is_test else f"◈ **Experience:** +{xp} XP\n"
         closing_message = (
             "*A mere rehearsal. The real battle awaits.*"
             if is_test
@@ -140,7 +149,8 @@ class MissionView(discord.ui.View):
                 f"{result}\n\n"
                 f"◈ **Strategy:** {strategy}\n"
                 f"{reward_emoji} **{reward_label}:** "
-                f"+{reward:,} {currency}\n\n"
+                f"+{reward:,} {currency}\n"
+                f"{xp_line}\n"
                 f"{closing_message}"
             ),
             color=mission_color(mission["job"])
@@ -166,6 +176,10 @@ class MissionView(discord.ui.View):
 
         self.choice = choice
         self.stop()
+        if not is_test:
+            await notify_earned_xp(
+                interaction.client, interaction.user, interaction.channel, xp
+            )
 
     async def on_timeout(self):
         for item in self.children:
@@ -195,7 +209,7 @@ class EquipmentSelect(discord.ui.Select):
                 discord.SelectOption(
                     label=item_data["name"],
                     value=item_id,
-                    description=f"Available: {quantity}"
+                    description=f"{effect['description']} | Owned: {quantity}"
                 )
             )
 
@@ -261,6 +275,7 @@ class EquipmentView(discord.ui.View):
         if self.confirmed:
             return
 
+        selected_item = self.selected_item
         await interaction.response.defer()
 
         mission = MISSIONS[self.mission_id]
@@ -325,7 +340,8 @@ class EquipmentView(discord.ui.View):
             guild_id=self.guild_id,
             mission_id=self.mission_id,
             aura_gif=self.aura_gif,
-            reservation_token=new_expiry
+            reservation_token=new_expiry,
+            selected_item=selected_item,
         )
 
         view.message = await interaction.followup.send(
