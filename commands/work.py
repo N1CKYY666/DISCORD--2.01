@@ -9,7 +9,9 @@ import discord
 from discord.ext import commands
 
 from commands.jobs import DB_PATH, JOB_EMOJIS, JOBS
-from commands.levels import calculate_level
+from commands.levels import (
+    calculate_level, credit_xp, notify_earned_xp,
+)
 
 WORK_COOLDOWN = 30 * 60
 GIF_DIR = Path(__file__).resolve().parent.parent / "assets" / "gifs"
@@ -91,6 +93,7 @@ def perform_work(guild_id, user_id):
             (now, guild_id, user_id)
         )
 
+        credit_xp(connection, guild_id, user_id, job["xp"])
         return "success", job_id, salary
 
 
@@ -215,6 +218,7 @@ def perform_random_work(guild_id, user_id):
             (now, guild_id, user_id)
         )
 
+        credit_xp(connection, guild_id, user_id, job["xp"])
         return "success", random_job_id, salary
 
 
@@ -415,12 +419,17 @@ class Work(commands.Cog):
             description = (
                 f"☾ **Employee:** {ctx.author.mention}\n\n"
                 f"{emoji} **Profession:** {job['name']}\n"
-                f"{livre_emoji} **Earned:** +{result:,} Livres\n\n"
+                f"{livre_emoji} **Earned:** +{result:,} Livres\n"
+                f"◈ **Experience:** +{job['xp']} XP\n\n"
                 "◈ **Next shift:** 30 minutes\n\n"
                 "*Your labor has been... adequate.*"
             )
 
         await self.send_work_embed(ctx, title, description)
+        if status == "success":
+            await notify_earned_xp(
+                self.bot, ctx.author, ctx.channel, job["xp"]
+            )
 
 
 
