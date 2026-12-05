@@ -384,43 +384,49 @@ MISSIONS = {
         "job": "informant",
         "level": 20,
         "description": (
-            "Some secrets hang among the palace. "
-            "You infiltrate a gala ball where Erzebet's lieutenants "
-            "plan their next move."
+            "A vampire noble secretly offers you information "
+            "about Erzebet's inner circle in exchange for your "
+            "loyalty.\n"
+            "However, accepting the offer could make you an "
+            "enemy of the Vampire Messiah herself."
         ),
-        "question": "What will you do?",
+        "question": "How will you handle the offer?",
         "choices": {
             "choice_one": {
-                "label": "Mix with the servants",
+                "label": "Accept the alliance",
                 "emoji": "🎭",
                 "success_chance": 0.80,
                 "success_pay": (255, 470),
                 "failure_pay": (60, 90),
                 "success_text": (
-                    "You hear the exact route of their plan "
-                    "and walk out of the place without drawing attention."
+                    "The noble reveals confidential information "
+                    "about Erzebet's followers. "
+                    "You've gained a valuable ally, although "
+                    "trust is a rather expensive luxury."
                 ),
                 "failure_text": (
-                    "A vampire sense your pulse, "
-                    "you have to pretend you're drunk and pay a fine "
-                    "to avoid death."
+                    "The noble was testing your loyalty. "
+                    "You managed to talk your way out of trouble, "
+                    "but your reputation has suffered. "
+                    "How embarrassing."
                 ),
             },
             "choice_two": {
-                "label": "Chat with Junior Noble",
+                "label": "Double-cross the noble",
                 "emoji": "🍷",
                 "success_chance": 0.70,
                 "success_pay": (355, 500),
                 "failure_pay": (35, 50),
                 "success_text": (
-                    "Your charm have inspired confidence in the aristocrat. "
-                    "You have managed to obtain some information and "
-                    "win some attention their attention, charming."
+                    "You exposed the noble's conspiracy and "
+                    "sold the information to his rivals. "
+                    "Betrayal looks surprisingly good on you."
                 ),
                 "failure_text": (
-                    "You're no good at pretending.  "
-                    "You've been set up and you managed to escape, somehow. "
-                    "You're hurt, you must to eat something."
+                    "The noble anticipated your betrayal. "
+                    "You escaped his servants, leaving most "
+                    "of your payment behind. "
+                    "Perhaps you're not as clever as you thought."
                 ),
             },
         },
