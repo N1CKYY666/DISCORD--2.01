@@ -26,9 +26,7 @@ AURA_GIFS = [
 
 
 SUMMONER_GIFS = [
-    *GIF_DIR.glob("annte*.gif"),
     *GIF_DIR.glob("annete*.gif"),
-    *GIF_DIR.glob("annette*.gif"),
     *GIF_DIR.glob("maria*.gif"),
 ]
 LIEUTENANT_GIFS = list(GIF_DIR.glob("drolta*.gif"))
